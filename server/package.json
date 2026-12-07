@@ -1,0 +1,16 @@
+{
+  "name": "wish-pool-server",
+  "version": "1.0.0",
+  "description": "愿望池 WishPool 后端 — 用户认证 + 存档快照同步 API（未来云端）",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node --experimental-sqlite src/index.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2"
+  },
+  "engines": { "node": ">=22.5.0" }
+}

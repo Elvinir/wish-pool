@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#101014">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="愿望池">
+<meta name="format-detection" content="telephone=no">
+<title>愿望池 · WishPool</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='55' r='38' fill='%23d9b45b'/%3E%3Ccircle cx='50' cy='55' r='30' fill='none' stroke='%23101014' stroke-width='4'/%3E%3Crect x='44' y='22' width='12' height='26' rx='4' fill='%23d9b45b'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <header id="app-header" class="app-header hidden">
+    <div class="header-left">
+      <div class="deity-seal" id="deity-seal">愿</div>
+      <div class="deity-meta">
+        <div class="deity-name" id="deity-name">—</div>
+        <div class="deity-title" id="deity-title">—</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="incense-value" id="incense-value" title="香火">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2c1.5 2.2 2 3.7 2 5a2 2 0 1 1-4 0c0-1.3.5-2.8 2-5zm-6 8.5C7.8 12 9 13.8 9 16a3 3 0 0 0 6 0c0 3.2-1.6 5.4-3 6-1.4-.6-3-2.8-3-6 0-.8.1-1.5.3-2.2A6.5 6.5 0 0 0 12 22a6.5 6.5 0 0 0 3.7-11.8c.8 1 1.3 2.2 1.3 3.3a3 3 0 0 1-3 3c.7-1.5.6-3.3-.4-4.8A9.6 9.6 0 0 0 12 10c-2.5 0-4.8 1-6 2.5z"/></svg>
+        <span id="incense-num">0</span>
+      </div>
+      <div class="level-bar" id="level-bar"><i id="level-fill"></i></div>
+    </div>
+  </header>
+
+  <main id="view"></main>
+
+  <nav id="app-nav" class="app-nav hidden">
+    <button data-route="#/home" class="nav-btn"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span>愿望池</span></button>
+    <button data-route="#/ledger" class="nav-btn"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>台账</span></button>
+    <button data-route="#/trash" class="nav-btn"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/></svg><span>回收站</span></button>
+    <button data-route="#/friends" class="nav-btn"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.7-3 3-4.5 5.5-4.5s4.8 1.5 5.5 4.5"/><circle cx="17" cy="8" r="2.4"/><path d="M15 14.6c2.6.2 4.6 1.6 5.3 4.4"/></svg><span>神友圈</span></button>
+    <button data-route="#/settings" class="nav-btn"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2L5.5 5.5"/></svg><span>设置</span></button>
+  </nav>
+
+  <button id="fab" class="fab hidden" aria-label="新建愿望">+</button>
+</div>
+<div id="overlay-root"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

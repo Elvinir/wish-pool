@@ -1,0 +1,203 @@
+// tests/e2e.mjs — 真实浏览器端到端测试（CDP 驱动本机 Edge headless）
+// 前置：后端已启动（默认 http://localhost:3000，静态托管前端）
+// 运行：node tests/e2e.mjs
+import { spawn } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const PORT = 9333;
+const BASE = 'http://localhost:3000';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let pass = 0, fail = 0;
+const ok = (name, cond) => { if (cond) { pass++; console.log(`  ✓ ${name}`); } else { fail++; console.log(`  ✗ FAIL: ${name}`); } };
+
+const proc = spawn(EDGE, [
+  '--headless=new', '--disable-gpu', `--remote-debugging-port=${PORT}`,
+  `--user-data-dir=${mkdtempSync(path.join(tmpdir(), 'wp-e2e-'))}`,
+  '--no-first-run', `${BASE}/#/auth`,
+], { stdio: 'ignore' });
+
+let ws, msgId = 0;
+const pending = new Map();
+
+async function connect() {
+  for (let i = 0; i < 20; i++) {
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+      const page = list.find((t) => t.type === 'page');
+      if (!page) throw new Error('no page');
+      return page.webSocketDebuggerUrl;
+    } catch { await sleep(300); }
+  }
+  throw new Error('Edge CDP 未就绪');
+}
+
+ws = new WebSocket(await connect());
+ws.onmessage = (ev) => {
+  const m = JSON.parse(ev.data);
+  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+};
+await new Promise((r) => { ws.onopen = r; });
+
+const send = (method, params = {}) => new Promise((resolve) => {
+  const id = ++msgId;
+  pending.set(id, resolve);
+  ws.send(JSON.stringify({ id, method, params }));
+});
+
+// 在页面里执行 JS（返回 JSON），表达式失败会带回错误
+async function evaluate(expr, awaitPromise = false) {
+  const r = await send('Runtime.evaluate', {
+    expression: expr, returnByValue: true, awaitPromise,
+  });
+  if (r.result?.exceptionDetails) return { __err: r.result.exceptionDetails.text || 'exception' };
+  const v = r.result?.result?.value;
+  if (v && v.__err) return v;
+  return v;
+}
+
+async function main() {
+  await send('Runtime.enable');
+  await send('Page.enable');
+  await sleep(1500); // 等首屏模块加载
+
+  console.log('— 1. 存档页 —');
+  ok('存档页渲染', !!(await evaluate(`!!document.querySelector('.auth-logo')`)));
+  ok('空池提示', (await evaluate(`document.body.innerText.includes('池中空无一愿')`)) === true);
+
+  console.log('— 2. 新建存档 —');
+  await evaluate(`document.querySelector('#btn-new').click()`);
+  await evaluate(`document.querySelector('#np-name').value = 'E2E神明'`);
+  await evaluate(`document.querySelector('#np-pin').value = '1234'`);
+  await evaluate(`document.querySelector('[data-act="yes"]').click()`);
+  await sleep(400);
+  ok('进入主屏', (await evaluate(`location.hash`)) === '#/home');
+  ok('主屏空状态', (await evaluate(`document.body.innerText.includes('愿望池还是空的')`)) === true);
+  ok('月度上限提醒横幅', (await evaluate(`document.body.innerText.includes('本月投币上限未设置')`)) === true);
+
+  console.log('— 3. 新建愿望 —');
+  await evaluate(`document.querySelector('#fab').click()`);
+  await sleep(200);
+  ok('表单页', (await evaluate(`location.hash`)) === '#/new');
+  await evaluate(`document.querySelector('#w-title').value = '一台 Kindle'`);
+  await evaluate(`document.querySelector('#w-target').value = '100'`);
+  await evaluate(`document.querySelector('#w-why').value = '想在通勤路上安静读书,给自己留一块不被打扰的小天地'`);
+  await evaluate(`document.querySelector('#w-save').click()`);
+  await sleep(300);
+  ok('进入详情页', (await evaluate(`location.hash.startsWith('#/wish/')`)) === true);
+  ok('进度 0%', (await evaluate(`document.querySelector('.bp-num').textContent`)) === '0%');
+
+  console.log('— 4. 存款 —');
+  await evaluate(`document.querySelector('[data-deposit]').click()`);
+  await evaluate(`document.querySelector('#dp-amt').value = '30'`);
+  await evaluate(`document.querySelector('[data-act="yes"]').click()`);
+  await sleep(300);
+  ok('进度 30%', (await evaluate(`document.querySelector('.bp-num').textContent`)) === '30%');
+  ok('明细有一条投币', (await evaluate(`document.querySelectorAll('.ledger-item').length`)) === 1);
+  ok('明细绿色 +30', (await evaluate(`document.querySelector('.li-amt').textContent`)) === '+30');
+
+  console.log('— 5. 借用（红色负数）—');
+  await evaluate(`document.querySelector('[data-borrow]').click()`);
+  await evaluate(`document.querySelector('#bw-amt').value = '10'`);
+  await evaluate(`document.querySelector('#bw-note').value = '借去打车应急'`);
+  await evaluate(`document.querySelector('[data-act="yes"]').click()`);
+  await sleep(300);
+  ok('进度回落 20%', (await evaluate(`document.querySelector('.bp-num').textContent`)) === '20%');
+  ok('红色负数 −10', (await evaluate(`document.querySelector('.li-amt.minus').textContent`)) === '−10');
+
+  console.log('— 6. 平替 —');
+  await evaluate(`document.querySelector('[data-tab="subs"]').click()`);
+  await sleep(150);
+  await evaluate(`document.querySelector('#sub-name').value = '二手Kindle'`);
+  await evaluate(`document.querySelector('#sub-desc').value = '95新，够用'`);
+  await evaluate(`document.querySelector('#sub-price').value = '50'`);
+  await evaluate(`document.querySelector('#sub-add').click()`);
+  await sleep(300);
+  ok('平替进度 40%', (await evaluate(`document.querySelector('.si-pct').textContent`)) === '40%');
+  ok('平替未攒够不显示替换按钮', (await evaluate(`!!document.querySelector('[data-swap]')`)) === false);
+
+  console.log('— 7. 攒够并达成 —');
+  await evaluate(`document.querySelector('[data-deposit]').click()`);
+  await evaluate(`document.querySelector('#dp-amt').value = '80'`);
+  await evaluate(`document.querySelector('[data-act="yes"]').click()`);
+  await sleep(300);
+  ok('进度 100%', (await evaluate(`document.querySelector('.bp-num').textContent`)) === '100%');
+  await evaluate(`document.querySelector('[data-complete]').click()`);
+  await evaluate(`document.querySelectorAll('[data-act="yes"]')[document.querySelectorAll('[data-act="yes"]').length-1].click()`);
+  await sleep(400);
+  ok('香火值到账', (await evaluate(`document.querySelector('#incense-num').textContent`)) !== '0');
+  ok('显示已达成', (await evaluate(`document.body.innerText.includes('愿望已达成')`)) === true);
+  const pts = await evaluate(`Number(document.querySelector('#incense-num').textContent)`);
+  ok(`神名头衔升级（香火=${pts}）`, pts >= 20 && pts <= 120);
+  console.log('— 8. 台账 —');
+  await evaluate(`document.querySelector('[data-route="#/ledger"]').click()`);
+  await sleep(300);
+  ok('台账记录 1 条', (await evaluate(`document.querySelectorAll('.record-card').length`)) === 1);
+  ok('台账显示香火', (await evaluate(`document.body.innerText.includes('累计香火') && document.body.innerText.includes('+')`)) === true);
+
+  console.log('— 9. 删除 → 回收站 → 捞回 —');
+  await evaluate(`location.hash = '#/new'`);
+  await sleep(300);
+  await evaluate(`document.querySelector('#w-title').value = '小愿试删'`);
+  await evaluate(`document.querySelector('#w-target').value = '10'`);
+  await evaluate(`document.querySelector('#w-save').click()`);
+  await sleep(300);
+  await evaluate(`document.querySelector('[data-trash]').click()`);
+  await evaluate(`document.querySelectorAll('[data-act="yes"]')[document.querySelectorAll('[data-act="yes"]').length-1].click()`);
+  await sleep(300);
+  ok('删除后回主屏', (await evaluate(`location.hash`)) === '#/home');
+  await evaluate(`location.hash = '#/trash'`);
+  await sleep(300);
+  ok('回收站有 1 条', (await evaluate(`document.querySelectorAll('.wish-card').length`)) === 1);
+  ok('回收站标题正确', (await evaluate(`document.body.innerText.includes('哎呀，1元硬币没扔中')`)) === true);
+  await evaluate(`document.querySelector('[data-restore]').click()`);
+  await sleep(300);
+  ok('捞回后回收站为空', (await evaluate(`document.body.innerText.includes('池底干干净净')`)) === true);
+
+  console.log('— 10. 神友圈 / 设置 / 持久化 —');
+  await evaluate(`location.hash = '#/friends'`);
+  await sleep(300);
+  ok('敬请期待页', (await evaluate(`document.body.innerText.includes('敬请期待')`)) === true);
+  await evaluate(`location.hash = '#/settings'`);
+  await sleep(300);
+  ok('设置页神位阶谱', (await evaluate(`document.body.innerText.includes('拥有无上权柄')`)) === true);
+  ok('七阶默认命名含锦鲤', (await evaluate(`document.body.innerText.includes('准备跳龙门的锦鲤')`)) === true);
+  ok('默认使用系统命名', (await evaluate(`document.body.innerText.includes('当前使用：系统默认的命名')`)) === true);
+
+  console.log('— 11. 自定义命名规则（门槛不可改）—');
+  await evaluate(`document.querySelector('#rule-edit').click()`);
+  await sleep(250);
+  await evaluate(`document.querySelectorAll('.rule-in')[0].value = '池边一粒沙'`);
+  await evaluate(`document.querySelectorAll('.rule-in')[1].value = '扫洒小道童'`);
+  await evaluate(`document.querySelector('[data-act="yes"]').click()`);
+  await sleep(400);
+  ok('自定义名生效于顶栏', (await evaluate(`document.querySelector('#deity-title').textContent`)) === '池边一粒沙');
+  ok('门槛未被改动（60 香火起仍在）', (await evaluate(`document.body.innerText.includes('60 香火起')`)) === true);
+  ok('出现规则切换器', (await evaluate(`document.querySelectorAll('[data-rule]').length >= 2`)) === true);
+  await evaluate(`document.querySelector('#rule-edit').click()`);
+  await sleep(250);
+  await evaluate(`document.querySelector('[data-act="reset"]').click()`);
+  await sleep(400);
+  ok('恢复默认后回「世间微尘」', (await evaluate(`document.querySelector('#deity-title').textContent`)) === '世间微尘');
+
+  // 刷新后仍保留（localStorage 持久化 + PIN 验证）
+  await send('Page.reload');
+  await sleep(1200);
+  ok('刷新后回存档页', (await evaluate(`location.hash === '#/auth' || document.body.innerText.includes('选择存档')`)) === true);
+  await evaluate(`document.querySelector('.archive-card').click()`);
+  await sleep(300);
+  await evaluate(`document.querySelector('#pin-in').value = '1234'`);
+  await evaluate(`document.querySelectorAll('[data-act="yes"]')[document.querySelectorAll('[data-act="yes"]').length-1].click()`);
+  await sleep(500);
+  ok('口令验证后进入主屏且数据仍在', (await evaluate(`location.hash === '#/home' && document.querySelectorAll('.wish-card').length >= 1`)) === true);
+  ok('刷新后香火仍在（持久化）', (await evaluate(`Number(document.querySelector('#incense-num').textContent) > 0`)) === true);
+
+  console.log(`\n结果: ${pass} 通过 / ${fail} 失败`);
+  proc.kill();
+  process.exit(fail ? 1 : 0);
+}
+
+main().catch((e) => { console.error('E2E error:', e.message); proc.kill(); process.exit(1); });
