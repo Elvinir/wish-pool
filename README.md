@@ -31,7 +31,7 @@
 | 6 | 1300 | 开始镜子里看不到自己咯 |
 | 7 | 2600 | 拥有无上权柄 |
 
-- **计算逻辑与门槛是铁律**：`frontend/js/points.js` 的 `calcGain()` 与 `LEVEL_MIN` 全服统一、不可更改
+- **计算逻辑与门槛是铁律**：`docs/js/points.js` 的 `calcGain()` 与 `LEVEL_MIN` 全服统一、不可更改
 - **命名规则可换**：设置 → 神位阶谱 → 「自定义」可改写 7 个神位名并启用；多套规则可在同页切换；「恢复默认」一键回到系统命名
 - **神境命名（预留）**：规则带 `source: system | self | guild`，未来加入好友神境后，神境下发的命名规则会以 `guild` 来源进入你的规则列表，可随时切换显示
 
@@ -39,15 +39,16 @@
 
 ```
 wish-pool/
-├── frontend/          # 纯静态 SPA（零构建，可直接发布 GitHub Pages）
+├── docs/              # 纯静态 SPA（零构建，GitHub Pages 发布源目录）
 │   ├── index.html
 │   ├── css/style.css
 │   └── js/            # core/points/store/ui/ops + views/*
 ├── server/            # 后端 API（Express + node:sqlite + JWT）
 │   ├── src/index.js   # 认证 + 存档快照同步 + 静态托管前端
 │   └── data/          # SQLite 数据库文件（自动生成）
-├── tests/e2e.mjs      # 真实浏览器端到端测试（30 项断言）
-├── docs/API.md        # 前后端数据契约
+├── tests/e2e.mjs      # 真实浏览器端到端测试（36 项断言）
+├── scripts/gen-icons.mjs  # 生成 PWA 铜钱图标
+├── API.md             # 前后端数据契约
 └── shots/             # 界面截图
 ```
 
@@ -64,10 +65,10 @@ npm start
 
 ### 方式二：纯前端（手机网页模式）
 
-`frontend/` 目录本身就是一个完整可用的纯静态站点，数据存浏览器 localStorage，不需要后端：
+`docs/` 目录本身就是一个完整可用的纯静态站点，数据存浏览器 localStorage，不需要后端：
 
 ```bash
-cd frontend
+cd docs
 npx serve .        # 或任何静态服务器
 ```
 
@@ -106,10 +107,10 @@ git remote set-url origin https://<你的TOKEN>@github.com/<你的用户名>/wis
 
 仓库页面 → **Settings** → **Pages**：
 - Source 选 **Deploy from a branch**
-- Branch 选 `main`，**文件夹选 `/frontend`**
+- Branch 选 `main`，**文件夹选 `/docs`**（GitHub Pages 只支持 `/` 或 `/docs` 两个源目录，所以前端放在 `docs/`）
 - Save → 等 1~2 分钟，得到地址：`https://<你的用户名>.github.io/wish-pool/`
 
-手机浏览器打开这个地址即可，建议「添加到主屏幕」当 App 用。
+手机浏览器打开这个地址即可，建议「添加到主屏幕」当 App 用（已配 PWA：全屏运行 + 离线可用 + 铜钱图标）。
 
 > ⚠️ 注意：`server/` 目录不会被发布（Pages 只发布静态文件），云端 API 以后部署到 VPS / Render / Fly.io 时再启动 `npm start`。
 > ⚠️ Token 等同账号密码，不要发给别人、不要提交进 git。
@@ -125,7 +126,7 @@ git remote set-url origin https://<你的TOKEN>@github.com/<你的用户名>/wis
 
 | 扩展 | 入口 |
 | --- | --- |
-| 真实钱包/支付 | 前端 `window.WishPoolWallet.beforeDeposit(wish, amount)`（见 `frontend/js/ops.js`） |
+| 真实钱包/支付 | 前端 `window.WishPoolWallet.beforeDeposit(wish, amount)`（见 `docs/js/ops.js`） |
 | 云端账号登录 | 后端 `/api/auth/*` + 前端设置页「云端同步」 |
 | 神友圈社交 | 后端 `/api/social/*` 占位 + 前端「敬请期待」页 |
 | 提醒系统 | 香火/等级数据已结构化，可挂 push 通知 |

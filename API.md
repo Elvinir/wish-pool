@@ -39,7 +39,7 @@
 - `netSaved(愿望) = Σ deposit − Σ borrow`
 - `进度% = min(100, netSaved / target × 100)`；平替项进度同理用 `sub.price`
 - 达成条件：`netSaved ≥ target`（原愿）或 `netSaved ≥ sub.price`（平替替换）
-- 香火：`calcGain(effectiveTarget, daysTaken)` 与门槛 `LEVEL_MIN = [0,60,180,450,800,1300,2600]`，在 `frontend/js/points.js`，**全服统一不可更改**
+- 香火：`calcGain(effectiveTarget, daysTaken)` 与门槛 `LEVEL_MIN = [0,60,180,450,800,1300,2600]`，在 `docs/js/points.js`，**全服统一不可更改**
 - 神位名：`levelTitle(points, names)`，`names` 来自当前生效的命名规则（`activeRuleId` 指向 `namingRules` 中一项）
 - 命名规则：`saveCustomRule(store, names)`（7 个名称，覆盖式保存到 `source:'self'` 规则并启用）、`setActiveRule(store, ruleId)`（切换）、`DEFAULT_RULE_ID`（恢复默认）
 
@@ -56,7 +56,7 @@
 
 - JWT：30 天，`WISHPOOL_SECRET` 环境变量配置密钥（生产必改）
 - 服务端 SQLite（`server/data/wishpool.db`）：users / categories / wishes / transactions / substitutes / naming_rules 六张关系表，快照按事务全量覆盖，非法行（空标题、非正金额、未知状态、空名称的规则）直接拒收
-- `GET /` 由 Express 静态托管 `frontend/`，本地一键跑全栈
+- `GET /` 由 Express 静态托管 `docs/`，本地一键跑全栈
 
 ## 三、扩展接口
 

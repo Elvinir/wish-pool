@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'frontend', 'icons');
+const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'icons');
 mkdirSync(OUT, { recursive: true });
 
 const crc32 = zlib.crc32 || (() => { throw new Error('需要 Node >= 22.2'); })();

@@ -103,7 +103,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true, ts: Date.now() }));
 app.get('/api/social/*', auth, (req, res) => res.status(501).json({ error: '神友圈尚未开通，敬请期待' }));
 
 // 静态托管前端（本地一键运行：起服务即含前端）
-const frontDir = path.join(__dirname, '..', '..', 'frontend');
+const frontDir = path.join(__dirname, '..', '..', 'docs');
 if (fs.existsSync(frontDir)) {
   app.use(express.static(frontDir));
   app.get(/^\/(?!api\/).*/, (req, res) => res.sendFile(path.join(frontDir, 'index.html')));
