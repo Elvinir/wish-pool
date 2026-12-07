@@ -1,8 +1,8 @@
 // sw.js — 离线缓存（网络优先，断网可用，保证手机上没网也能记账）
-const CACHE = 'wishpool-v2';
+const CACHE = 'wishpool-v3';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
-  './css/style.css', './js/main.js', './js/core.js', './js/points.js', './js/store.js', './js/ui.js', './js/ops.js',
+  './css/style.css', './js/main.js', './js/core.js', './js/points.js', './js/store.js', './js/ui.js', './js/ops.js', './js/guide.js',
   './js/views/auth.js', './js/views/home.js', './js/views/wish.js', './js/views/new.js',
   './js/views/ledger.js', './js/views/trash.js', './js/views/friends.js', './js/views/settings.js',
   './icons/icon-192.png', './icons/icon-512.png',

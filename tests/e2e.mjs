@@ -87,6 +87,26 @@ async function main() {
   if (!ready) console.log('  ⚠ 页面未在 20s 内渲染出存档页');
   await sleep(300);
 
+  console.log('— 0. 首次打开引导（客户使用说明）—');
+  ok('首次打开自动弹出引导', (await evaluate(`!!document.querySelector('.g-dialog')`)) === true);
+  ok('引导第 1 页为欢迎页', (await evaluate(`document.querySelector('#g-title')?.textContent`)) === '欢迎来到愿望池');
+  ok('引导共 9 页', (await evaluate(`document.querySelectorAll('#g-dots i').length`)) === 9);
+  const gTitles = [];
+  for (let i = 0; i < 8; i++) {
+    await evaluate(`document.querySelector('[data-g="next"]').click()`);
+    await sleep(120);
+    gTitles.push(await evaluate(`document.querySelector('#g-title').textContent`));
+  }
+  ok('含「加到主屏幕」指引', gTitles.includes('建议加到主屏幕'));
+  ok('含「数据安全：一定要备份」页', gTitles.includes('数据安全：一定要备份'));
+  ok('翻到末页「准备好了」', gTitles[gTitles.length - 1] === '准备好了');
+  ok('末页按钮为「开始使用」', (await evaluate(`document.querySelector('[data-g="next"]').textContent`)) === '开始使用');
+  await evaluate(`document.querySelector('[data-g="next"]').click()`);
+  await sleep(250);
+  ok('关闭后引导消失', (await evaluate(`!document.querySelector('.g-dialog')`)) === true);
+  ok('已读标记已写入', (await evaluate(`localStorage.getItem('wishpool.guide.seen.v1')`)) === '1');
+  ok('完整说明 txt 可访问', (await evaluate(`fetch('./使用说明.txt').then(r => r.ok)`, true)) === true);
+
   console.log('— 1. 存档页 —');
   ok('存档页渲染', !!(await evaluate(`!!document.querySelector('.auth-logo')`)));
   ok('空池提示', (await evaluate(`document.body.innerText.includes('池中空无一愿')`)) === true);
@@ -213,6 +233,7 @@ async function main() {
   // 刷新后仍保留（localStorage 持久化 + PIN 验证）
   await send('Page.reload');
   await sleep(1200);
+  ok('刷新后不再自动弹引导', (await evaluate(`!document.querySelector('.g-dialog')`)) === true);
   ok('刷新后回存档页', (await evaluate(`location.hash === '#/auth' || document.body.innerText.includes('选择存档')`)) === true);
   await evaluate(`document.querySelector('.archive-card').click()`);
   await sleep(300);
@@ -262,6 +283,12 @@ async function main() {
   await sleep(400);
   ok('设置页显示「敬请期待」且按钮禁用', (await evaluate(`!!document.querySelector('#prof-edit[disabled]') && document.body.innerText.includes('敬请期待')`)) === true);
   ok('设置页含神境隐私分组', (await evaluate(`document.body.innerText.includes('神境隐私') && !!document.querySelector('#pv-view')`)) === true);
+  ok('设置页含使用说明入口', (await evaluate(`!!document.querySelector('#guide-open') && !!document.querySelector('#guide-dl')`)) === true);
+  await evaluate(`document.querySelector('#guide-open').click()`);
+  await sleep(250);
+  ok('设置页可重看引导（force）', (await evaluate(`!!document.querySelector('.g-dialog')`)) === true);
+  await evaluate(`document.querySelector('[data-g="skip"]').click()`);
+  await sleep(200);
 
   // 隐私开关：本地可改
   await evaluate(`document.querySelector('#pv-view').click()`);

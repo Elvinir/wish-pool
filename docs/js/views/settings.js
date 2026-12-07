@@ -3,6 +3,7 @@ import { $, escapeHtml, fmtMoney } from '../core.js';
 import { exportArchive, newCategory, autoColor, activeRule, saveCustomRule, setActiveRule, DEFAULT_RULE_ID, canEditProfile, updateProfile, DEFAULT_PRIVACY, PROFILE_EDIT_ENABLED, APPEARANCE_ENABLED } from '../store.js';
 import { levelHint, LEVEL_MIN, levelIndex, fmtPoints } from '../points.js';
 import { toast, dialog, confirmDlg } from '../ui.js';
+import { openGuide, GUIDE_TXT_URL } from '../guide.js';
 
 export function render({ app, navigate }) {
   const store = app.store;
@@ -87,6 +88,12 @@ export function render({ app, navigate }) {
         </div>
         <button class="btn sm" disabled>敬请期待</button>
       </div>
+    </div>
+
+    <div class="set-group">
+      <div class="sg-title">📖 使用说明</div>
+      <div class="set-row"><div class="sr-label" style="flex:1">重看新手引导</div><button class="btn sm" id="guide-open">打开</button></div>
+      <div class="set-row"><div class="sr-label" style="flex:1">下载完整说明（txt）</div><button class="btn sm" id="guide-dl">下载</button></div>
     </div>
 
     <div class="set-group">
@@ -266,6 +273,15 @@ export function render({ app, navigate }) {
 
   $('#exp').addEventListener('click', () => { exportArchive(store); toast('存档文件已导出'); });
   $('#switch').addEventListener('click', () => { app.store = null; navigate('#/auth'); });
+
+  // ---- 使用说明：重看引导 / 下载完整 txt ----
+  $('#guide-open').addEventListener('click', () => openGuide({ force: true }));
+  $('#guide-dl').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = GUIDE_TXT_URL;
+    a.download = '愿望池-使用说明.txt';
+    a.click();
+  });
 
   // ---- 神名 / 头像（接口预留，开放前按钮禁用）----
   const profBtn = $('#prof-edit');

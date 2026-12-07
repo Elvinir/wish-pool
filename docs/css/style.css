@@ -320,3 +320,31 @@ label.fld b { color: var(--text); font-weight: 600; }
 /* 设置：禁用按钮 */
 .btn:disabled, .btn[disabled] { opacity: .45; cursor: not-allowed; }
 .set-row code { font-size: 11px; color: var(--gold); background: rgba(217,180,91,.1); padding: 1px 5px; border-radius: 4px; }
+
+/* ============ 首次打开引导（guide.js） ============ */
+.g-overlay { z-index: 60; }
+.g-dialog { position: relative; width: min(92vw, 380px); max-height: 86vh; display: flex; flex-direction: column; padding: 22px 18px 14px; }
+.g-close { position: absolute; top: 10px; right: 12px; width: 28px; height: 28px; border: none; border-radius: 50%; background: transparent; color: var(--muted); font-size: 14px; cursor: pointer; }
+.g-close:hover { color: var(--text); background: rgba(255,255,255,.06); }
+.g-icon { font-size: 34px; line-height: 1; text-align: center; margin-bottom: 8px; }
+.g-dialog h3 { text-align: center; margin-bottom: 12px; }
+.g-body { overflow: auto; flex: 1; min-height: 0; font-size: 13.5px; line-height: 1.65; color: #cfc9ba; }
+.g-body p { margin: 0 0 10px; }
+.g-body strong { color: var(--gold); font-weight: 600; }
+.g-note { font-size: 12px; color: var(--muted); background: rgba(255,255,255,.03); border-left: 2px solid var(--line); padding: 7px 10px; border-radius: 0 8px 8px 0; margin-top: 10px !important; }
+.g-step { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--line); }
+.g-step:first-of-type { border-top: none; }
+.g-step b { font-size: 13px; color: var(--text); font-weight: 600; }
+.g-step span { font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+.g-warn { margin: 10px 0; padding: 9px 12px; border-radius: 10px; background: rgba(255,107,107,.1); border: 1px solid rgba(255,107,107,.35); color: #ff9c9c; font-size: 12.5px; line-height: 1.5; }
+.g-lvls { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.g-lvls span { font-size: 11.5px; padding: 4px 9px; border-radius: 999px; background: rgba(217,180,91,.1); border: 1px solid rgba(217,180,91,.28); color: var(--gold); }
+.g-tips { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+.g-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.g-foot .btn { min-width: 78px; }
+.g-dots { display: flex; gap: 5px; align-items: center; }
+.g-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.18); transition: all .2s; }
+.g-dots i.on { width: 16px; border-radius: 3px; background: var(--gold); }
+.g-skip { text-align: center; margin-top: 8px; }
+.g-skip-btn { border: none; background: transparent; color: var(--muted); font-size: 11.5px; cursor: pointer; padding: 4px 8px; }
+.g-skip-btn:hover { color: var(--text); }

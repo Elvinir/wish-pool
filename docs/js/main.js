@@ -10,6 +10,7 @@ import * as ledger from './views/ledger.js';
 import * as trash from './views/trash.js';
 import * as friends from './views/friends.js';
 import * as settings from './views/settings.js';
+import { openGuide } from './guide.js';
 
 const app = { store: null };
 // 调试 / 扩展开发入口：控制台可用 __wpStore 访问当前存档（后续接钱包、外观等插件也走这里）
@@ -81,6 +82,9 @@ $$('.nav-btn').forEach((b) => b.addEventListener('click', () => navigate(b.datas
 $('#fab').addEventListener('click', () => navigate('#/new'));
 window.addEventListener('hashchange', route);
 route();
+
+// 首次打开自动弹出使用引导（已读过则不再弹；设置页可随时重看）
+openGuide();
 
 // 离线支持（https / localhost 下生效）
 if ('serviceWorker' in navigator) {

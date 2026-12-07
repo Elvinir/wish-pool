@@ -5,6 +5,17 @@
 
 📱 **手机网页地址**：https://elvinir.github.io/wish-pool/ （用手机浏览器打开 → 添加到主屏幕，即当 App 用；数据存本机，断网可用）
 
+## 📄 文档
+
+| 文档 | 给谁看 | 内容 |
+| --- | --- | --- |
+| [`docs/使用说明.txt`](docs/使用说明.txt) | **客户 / 终端用户** | 怎么打开、怎么用、每个功能干什么、常见问题、数据安全 |
+| [`设置与规则详解.md`](设置与规则详解.md) | **开发者 / 维护者** | 全部设置与计算逻辑、参数表、量级对照、业务规则、预留接口、**调整速查表** |
+| [`API.md`](API.md) | 前后端 | 数据契约 + REST 接口 |
+| `迁移说明-换电脑继续开发.md` | 开发者 | 换电脑解压即跑、改哪改哪、更新线上步骤 |
+
+> 客户说明在 App 里也有：首次打开会自动弹 9 页新手引导；设置 → 使用说明 可随时重看或下载 txt。
+
 ## 功能总览
 
 | 模块 | 说明 |
@@ -85,13 +96,18 @@ wish-pool/
 ├── docs/              # 纯静态 SPA（零构建，GitHub Pages 发布源目录）
 │   ├── index.html
 │   ├── css/style.css
-│   └── js/            # core/points/store/ui/ops + views/*
+│   ├── js/            # core/points/store/ui/ops/guide + views/*
+│   ├── sw.js          # 离线缓存（网络优先）
+│   ├── manifest.webmanifest
+│   ├── icons/         # PWA 铜钱图标
+│   └── 使用说明.txt    # 面向客户的说明（App 内可下载）
 ├── server/            # 后端 API（Express + node:sqlite + JWT）
 │   ├── src/index.js   # 认证 + 存档快照同步 + 静态托管前端
 │   └── data/          # SQLite 数据库文件（自动生成）
-├── tests/e2e.mjs      # 真实浏览器端到端测试（60 项断言）
+├── tests/e2e.mjs      # 真实浏览器端到端测试（73 项断言）
 ├── scripts/gen-icons.mjs  # 生成 PWA 铜钱图标
 ├── API.md             # 前后端数据契约
+├── 设置与规则详解.md   # 全部设置与计算逻辑存档（调整时查这个）
 └── shots/             # 界面截图
 ```
 
@@ -186,7 +202,7 @@ git remote set-url origin https://<你的TOKEN>@github.com/<你的用户名>/wis
 后端需先启动（`server: npm start`），Edge 在默认路径：
 
 ```bash
-node tests/e2e.mjs      # 60 项真实浏览器断言：建档→许愿→投币→借用→平替→达成→台账→回收站→命名规则→新公式→隐私→持久化
+node tests/e2e.mjs      # 73 项真实浏览器断言：首次引导→建档→许愿→投币→借用→平替→达成→台账→回收站→命名规则→新公式→隐私→持久化
 node tests/shot.mjs     # 生成主屏/详情截图到 shots/
 
 # 直接测线上手机网页（GitHub Pages）
