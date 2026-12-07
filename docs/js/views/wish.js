@@ -3,6 +3,7 @@ import { $, ICONS, escapeHtml, fmtMoney } from '../core.js';
 import { toast, dialog, confirmDlg, levelUpFx } from '../ui.js';
 import { addDeposit, addBorrow, completeWish, addSubstitute, trashWish } from '../ops.js';
 import { activeNames } from '../store.js';
+import { fmtPoints } from '../points.js';
 
 function renderLedger(store, wish) {
   const txs = store.data.transactions.filter((t) => t.wishId === wish.id).sort((a, b) => b.createdAt - a.createdAt);
@@ -148,7 +149,7 @@ export function render({ app, navigate, params }) {
     ` : done ? `
     <div class="limit-banner" style="border-color:rgba(111,207,151,.4);background:var(--green-soft)">
       <div class="lb-top"><b style="color:var(--green)">${wish.status === 'replaced' ? '已以平替达成' : '✓ 愿望已达成'}</b>
-      <span>香火 +${wish.points} 🪙</span></div>
+      <span>香火 +${fmtPoints(wish.points)} 🪙</span></div>
       <div class="lb-note">达成日 ${escapeHtml(wish.completedAt)} · 已记入台账</div>
     </div>` : `
     <div class="limit-banner"><div class="lb-top"><b>此愿已在回收站</b></div>
@@ -173,7 +174,7 @@ export function render({ app, navigate, params }) {
         if (!(await confirmDlg(`以平替「${escapeHtml(sub.name)}」替代完成这个愿望？<br>按平替价 ¥${fmtMoney(sub.price)} 计香火。`))) return;
         try {
           const r = completeWish(store, wish.id, sub.id);
-          toast(`以平替达成 · 香火 +${r.gain} 🪙`);
+          toast(`以平替达成 · 香火 +${fmtPoints(r.gain)} 🪙`);
           if (r.leveledUp) levelUpFx(r.before, r.after, activeNames(store.data));
           rerender();
         } catch (err) { toast(err.message, true); }
@@ -197,7 +198,7 @@ export function render({ app, navigate, params }) {
   view.querySelector('[data-complete]')?.addEventListener('click', async () => {
     if (!(await confirmDlg(`真的攒够了，要达成「${escapeHtml(wish.title)}」吗？`))) return;
     const r = completeWish(store, wish.id);
-    toast(`愿望达成 · 香火 +${r.gain} 🪙`);
+    toast(`愿望达成 · 香火 +${fmtPoints(r.gain)} 🪙`);
     if (r.leveledUp) levelUpFx(r.before, r.after, activeNames(store.data));
     rerender();
   });

@@ -57,9 +57,12 @@ export function completeWish(store, wishId, viaSubId = null) {
     throw new Error('尚未攒够，无法打勾');
   }
   const days = daysBetween(wish.createdAt, Date.now());
-  const gain = calcGain(basis, days);
+  // 挪用统计：借得越多越频繁，香火权重越低
+  const borrows = store.data.transactions.filter((t) => t.wishId === wishId && t.type === 'borrow');
+  const stats = { borrowCount: borrows.length, borrowTotal: borrows.reduce((s, t) => s + t.amount, 0) };
+  const gain = calcGain(basis, days, stats);
   const before = store.data.profile.points;
-  const after = before + gain;
+  const after = Math.round((before + gain) * 100) / 100;   // 香火允许小数，累加防浮点漂移
   wish.status = viaSubId ? 'replaced' : 'completed';
   wish.completedAt = todayStr();
   wish.points = gain;

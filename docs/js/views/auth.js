@@ -1,7 +1,7 @@
 // views/auth.js — 存档识别（用户认证 · 本地档案；云端 API 已在 store 预留）
 import { $, ICONS, escapeHtml } from '../core.js';
 import { listArchives, openArchive, createArchive, verifyPin, importArchive, activeNames } from '../store.js';
-import { levelTitle } from '../points.js';
+import { levelTitle, fmtPoints } from '../points.js';
 import { toast, dialog } from '../ui.js';
 
 // 读存档的香火与当前命名规则（用于列表展示）
@@ -45,7 +45,7 @@ export async function render({ app, navigate }) {
     el.innerHTML = `
       <div class="seal">${escapeHtml(m.name.slice(0, 1))}</div>
       <div><div class="an">${escapeHtml(m.name)}</div><div class="at">${escapeHtml(levelTitle(pts, names))}${m.hasPin ? ' · ' + ICONS.lock.replace('<svg', '<svg width="11" height="11" ') : ''}</div></div>
-      <div class="incense">🪙 ${pts}</div>`;
+      <div class="incense">🪙 ${fmtPoints(pts)}</div>`;
     el.addEventListener('click', async () => {
       if (m.hasPin) {
         const ok = await new Promise((resolve) => {

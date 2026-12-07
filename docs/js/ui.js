@@ -1,5 +1,5 @@
 // ui.js — 弹层 / Toast / 升阶动画
-import { levelTitle } from './points.js';
+import { levelTitle, fmtPoints } from './points.js';
 
 export function toast(msg, isErr = false) {
   document.querySelectorAll('.toast').forEach((t) => t.remove());
@@ -54,7 +54,7 @@ export function levelUpFx(oldPoints, newPoints, names) {
     <div class="lu-ring"><div class="lu-seal">敕</div></div>
     <div class="lu-title">${newT}</div>
     <div class="lu-old">${oldT} →</div>
-    <div class="lu-pts">香火渐盛 · 神位升阶</div>
+    <div class="lu-pts">香火渐盛 · 神位升阶（累计 ${fmtPoints(newPoints)}）</div>
     <div class="lu-tip">— 轻触任意处继续 —</div>`;
   for (let i = 0; i < 14; i++) {
     const s = document.createElement('i');

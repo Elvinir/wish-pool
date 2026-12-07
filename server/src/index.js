@@ -99,8 +99,28 @@ app.put('/api/data', auth, (req, res) => {
 
 app.get('/api/health', (req, res) => res.json({ ok: true, ts: Date.now() }));
 
-// ---- 社交接口（神友圈 · 预留占位，待后续开通） ----
-app.get('/api/social/*', auth, (req, res) => res.status(501).json({ error: '神友圈尚未开通，敬请期待' }));
+// ---- 社交接口（神友圈 / 神境 · 预留占位，待后续开通） ----
+// 契约已定，实现待补。核心规则见 docs/js/store.js 的 viewAs()：
+//   · 陌生人公共神境：只返回默认外观 + 默认神阶名，不返回真名 / 头像 / 自定义命名；
+//     许愿池与香火是否可见取决于主人 privacy.allowStrangerView。
+//   · 好友神境（神友境）：返回真实神名与自定义命名。
+const SOCIAL_STUB = { error: '神友圈尚未开通，敬请期待', planned: true };
+
+app.get('/api/social/friends', auth, (req, res) => res.status(501).json(SOCIAL_STUB));
+app.post('/api/social/friends', auth, (req, res) => res.status(501).json(SOCIAL_STUB));
+// 神境（公会）：加入 / 列表 / 神境命名规则下发（source: 'guild'）
+app.get('/api/social/realms', auth, (req, res) => res.status(501).json(SOCIAL_STUB));
+app.post('/api/social/realms/:id/join', auth, (req, res) => res.status(501).json(SOCIAL_STUB));
+// 他人视角：?relation=friend|stranger，响应体形状见 viewAs()
+app.get('/api/social/deity/:id', auth, (req, res) => res.status(501).json(SOCIAL_STUB));
+// 向他人许愿 / 打赏（涉转账，需接支付后开放）
+app.post('/api/social/deity/:id/wish', auth, (req, res) => res.status(501).json(SOCIAL_STUB));
+app.post('/api/social/deity/:id/tip', auth, (req, res) => res.status(501).json(SOCIAL_STUB));
+// 外观系统：列表 / 兑换（愿力或香火结算）
+app.get('/api/social/appearance', auth, (req, res) => res.status(501).json(SOCIAL_STUB));
+app.post('/api/social/appearance/redeem', auth, (req, res) => res.status(501).json(SOCIAL_STUB));
+// 兜底：其余 social 路径
+app.all('/api/social/*', auth, (req, res) => res.status(501).json(SOCIAL_STUB));
 
 // 静态托管前端（本地一键运行：起服务即含前端）
 const frontDir = path.join(__dirname, '..', '..', 'docs');

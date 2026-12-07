@@ -1,6 +1,6 @@
 // views/home.js — 主屏：分类分区 + 愿望简化卡片（金额小→大）
 import { $, ICONS, escapeHtml, fmtMoney, monthKey } from '../core.js';
-import { levelProgress } from '../points.js';
+import { levelProgress, fmtPoints } from '../points.js';
 import { toast, dialog, confirmDlg, levelUpFx } from '../ui.js';
 import { completeWish, trashWish } from '../ops.js';
 import { activeNames } from '../store.js';
@@ -105,7 +105,7 @@ export function render({ app, navigate }) {
     const wish = store.wishById(id);
     if (!(await confirmDlg(`愿望「${escapeHtml(wish.title)}」真的攒够了，要达成它吗？`))) return;
     const r = completeWish(store, id);
-    toast(`愿望达成 · 香火 +${r.gain} 🪙`);
+    toast(`愿望达成 · 香火 +${fmtPoints(r.gain)} 🪙`);
     if (r.leveledUp) levelUpFx(r.before, r.after, activeNames(store.data));
     window.dispatchEvent(new Event('wp:data'));
     render({ app, navigate });

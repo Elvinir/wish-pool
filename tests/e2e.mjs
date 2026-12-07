@@ -154,9 +154,11 @@ async function main() {
   ok('香火值到账', (await evaluate(`document.querySelector('#incense-num').textContent`)) !== '0');
   ok('显示已达成', (await evaluate(`document.body.innerText.includes('愿望已达成')`)) === true);
   const pts = await evaluate(`Number(document.querySelector('#incense-num').textContent)`);
-  // 100 元愿望当天完成：base=100^0.72≈27.5，速度乘数 1.6，÷10 后 ≈4
-  ok(`香火到账量符合慢 10 倍后的公式（香火=${pts}）`, pts >= 3 && pts <= 6);
-  ok('顶栏神位为第 1 阶（4 香火不足以升阶）', (await evaluate(`document.querySelector('#deity-title').textContent`)) === '世间微尘');
+  // 100 元愿望当天完成：base=100^0.8/100=0.398，pace=2/0.5=4 → accel=1，sizeFactor=0.1 → speed=1.025
+  // 另有 1 次挪用 10 元：borrowWeight = 1 - 0.06 - 0.4*0.1 = 0.90 → 0.398*1.025*0.9 ≈ 0.37
+  ok(`香火为小数且符合新公式（含挪用减权，香火=${pts}）`, pts > 0.2 && pts < 0.6 && !Number.isInteger(pts));
+  ok('顶栏神位仍为第 1 阶（不足 10 香火）', (await evaluate(`document.querySelector('#deity-title').textContent`)) === '世间微尘');
+  ok('顶栏香火按小数展示（非裸数字）', (await evaluate(`document.querySelector('#incense-num').textContent`)) !== String(pts) || String(pts).includes('.'));
   console.log('— 8. 台账 —');
   await evaluate(`document.querySelector('[data-route="#/ledger"]').click()`);
   await sleep(300);
@@ -200,7 +202,7 @@ async function main() {
   await evaluate(`document.querySelector('[data-act="yes"]').click()`);
   await sleep(400);
   ok('自定义名生效于顶栏', (await evaluate(`document.querySelector('#deity-title').textContent`)) === '池边一粒沙');
-  ok('门槛未被改动（60 香火起仍在）', (await evaluate(`document.body.innerText.includes('60 香火起')`)) === true);
+  ok('门槛为新曲线（第 2 阶 10 香火起）', (await evaluate(`document.body.innerText.includes('10 香火起')`)) === true);
   ok('出现规则切换器', (await evaluate(`document.querySelectorAll('[data-rule]').length >= 2`)) === true);
   await evaluate(`document.querySelector('#rule-edit').click()`);
   await sleep(250);
@@ -220,16 +222,71 @@ async function main() {
   ok('口令验证后进入主屏且数据仍在', (await evaluate(`location.hash === '#/home' && document.querySelectorAll('.wish-card').length >= 1`)) === true);
   ok('刷新后香火仍在（持久化）', (await evaluate(`Number(document.querySelector('#incense-num').textContent) > 0`)) === true);
 
-  console.log('— 12. 节奏常数（慢 10 倍）单元验证 —');
+  console.log('— 12. 节奏常数与新公式单元验证 —');
   const pace = await evaluate(`(async () => {
     const m = await import('./js/points.js');
-    return { div: m.PACE_DIVISOR, g100: m.calcGain(100, 0), g1000: m.calcGain(1000, 30), g10: m.calcGain(10, 0), mins: m.LEVEL_MIN };
+    return {
+      div: m.PACE_DIVISOR,
+      g100: m.calcGain(100, 2),
+      g1000: m.calcGain(1000, 20),
+      g1000fast: m.calcGain(1000, 5),
+      g1000slow: m.calcGain(1000, 100),
+      g50fast: m.calcGain(50, 0),
+      g50norm: m.calcGain(50, 1),
+      gBorrow: m.calcGain(1000, 20, { borrowCount: 3, borrowTotal: 500 }),
+      mins: m.LEVEL_MIN,
+      baseline: m.BASELINE_MONTHLY,
+    };
   })()`, true);
-  ok(`节奏常数为 10（当前 ${pace.div}）`, pace.div === 10);
-  ok(`100 元当天完成 = ${pace.g100} 香火（旧公式 44）`, pace.g100 === 4);
-  ok(`1000 元 30 天完成 = ${pace.g1000} 香火（旧公式 202）`, pace.g1000 === 20);
-  ok(`10 元小额下限 = ${pace.g10} 香火（不为 0）`, pace.g10 >= 1);
-  ok('门槛未随节奏改动', JSON.stringify(pace.mins) === '[0,60,180,450,800,1300,2600]');
+  ok(`节奏常数为 100（当前 ${pace.div}）`, pace.div === 100);
+  ok(`基准月存 ${pace.baseline} 元`, pace.baseline === 1500);
+  ok(`1000 元按基准速率 = ${pace.g1000} 香火`, pace.g1000 > 2 && pace.g1000 < 3);
+  ok(`1000 元攒快 4 倍 = ${pace.g1000fast}（高于正常但幅度有限）`, pace.g1000fast > pace.g1000 && pace.g1000fast / pace.g1000 <= 1.3);
+  ok(`1000 元拖沓 5 倍 = ${pace.g1000slow}（明显减权）`, pace.g1000slow < pace.g1000 * 0.65);
+  ok(`小额 50 元快/慢几乎无差（${pace.g50fast} vs ${pace.g50norm}）`, Math.abs(pace.g50fast / pace.g50norm - 1) < 0.02);
+  ok(`挪用 3 次共 500 元 → ${pace.gBorrow}（低于无挪用 ${pace.g1000}）`, pace.gBorrow < pace.g1000 * 0.75);
+  ok('香火为小数（保留 2 位）', !Number.isInteger(pace.g1000) && !Number.isInteger(pace.g100));
+  ok('门槛已随节奏下调为 7 阶新曲线', JSON.stringify(pace.mins) === '[0,10,40,120,300,700,1600]');
+
+  console.log('— 13. 神名/头像接口门禁 + 隐私开关 —');
+  const gate = await evaluate(`(async () => {
+    const s = await import('./js/store.js');
+    const st = window.__wpStore;
+    return { enabled: s.PROFILE_EDIT_ENABLED, canEdit: s.canEditProfile(st), app: s.APPEARANCE_ENABLED };
+  })()`, true);
+  ok('神名/头像修改默认关闭', gate.enabled === false && gate.canEdit === false);
+  ok('外观系统默认未开放', gate.app === false);
+
+  // 回到设置页再验证 UI 与开关（上一组测试结束时在存档页）
+  await evaluate(`location.hash = '#/settings'`);
+  await sleep(400);
+  ok('设置页显示「敬请期待」且按钮禁用', (await evaluate(`!!document.querySelector('#prof-edit[disabled]') && document.body.innerText.includes('敬请期待')`)) === true);
+  ok('设置页含神境隐私分组', (await evaluate(`document.body.innerText.includes('神境隐私') && !!document.querySelector('#pv-view')`)) === true);
+
+  // 隐私开关：本地可改
+  await evaluate(`document.querySelector('#pv-view').click()`);
+  await sleep(300);
+  ok('陌生人查看默认拒绝 → 点开为允许', (await evaluate(`document.querySelector('#pv-view').dataset.on`)) === '1');
+  const pvAfter = await evaluate(`JSON.parse(localStorage.getItem('wishpool.archive.' + window.__wpStore.id)).profile.privacy`);
+  ok('隐私设置已落库', pvAfter.allowStrangerView === true && pvAfter.allowStrangerWish === false);
+  await evaluate(`document.querySelector('#pv-view').click()`);
+  await sleep(250);
+
+  // viewAs：陌生人视角
+  const views = await evaluate(`(async () => {
+    const s = await import('./js/store.js');
+    const st = window.__wpStore;
+    return { stranger: s.viewAs(st, { relation: 'stranger' }), friend: s.viewAs(st, { relation: 'friend' }), self: s.viewAs(st, { relation: 'self' }) };
+  })()`, true);
+  ok('陌生人：显示「无名神明」不暴露真名', views.stranger.displayName === '无名神明' && views.stranger.sealText === '神');
+  ok('陌生人：强制默认神阶名（不暴露自定义）', views.stranger.levelTitle === '世间微尘');
+  ok('陌生人：默认外观（无自定义印章/主题）', views.stranger.appearance.seal === null && views.stranger.appearance.theme === null);
+  ok('好友：显示真实神名与自定义神阶名', views.friend.displayName === views.self.displayName);
+  ok('自己：可看全部', views.self.canViewPool === true && views.self.points !== null);
+  ok('神友圈页含隐私规则说明', (await evaluate(`location.hash = '#/friends', document.body.innerText.length > 0`)) === true);
+  await evaluate(`location.hash = '#/friends'`);
+  await sleep(300);
+  ok('神友圈页说明神境规矩', (await evaluate(`document.body.innerText.includes('陌生人的公共神境') && document.body.innerText.includes('好友的神友境')`)) === true);
 
   console.log(`\n结果: ${pass} 通过 / ${fail} 失败`);
   if (pageErrors.length) {

@@ -88,6 +88,10 @@ CREATE INDEX IF NOT EXISTS idx_rules_user   ON naming_rules(user_id);
 
 // 旧库迁移：users 增加 active_rule_id（已存在则忽略）
 try { db.exec(`ALTER TABLE users ADD COLUMN active_rule_id TEXT DEFAULT 'rule_default'`); } catch { /* 列已存在 */ }
+// 旧库迁移：隐私与外观（联网 / 外观系统预留）
+try { db.exec(`ALTER TABLE users ADD COLUMN privacy_json TEXT`); } catch { /* 列已存在 */ }
+try { db.exec(`ALTER TABLE users ADD COLUMN appearance_json TEXT`); } catch { /* 列已存在 */ }
+try { db.exec(`ALTER TABLE users ADD COLUMN avatar TEXT`); } catch { /* 列已存在 */ }
 
 /* ---------- 快照读写（与前端 data 契约一致） ---------- */
 
@@ -107,16 +111,23 @@ export function loadSnapshot(userId) {
   const rules = db.prepare('SELECT * FROM naming_rules WHERE user_id = ?').all(userId)
     .map((r) => ({ id: r.id, owner: r.owner, source: r.source, names: JSON.parse(r.names_json || '[]'), isDefault: !!r.is_default, createdAt: r.created_at }));
   return {
-    version: 2,
+    version: 3,
     profile: {
       id: user.id, name: user.name, points: user.points,
+      avatar: user.avatar || null,
       monthlyLimit: user.monthly_limit, createdAt: user.created_at,
       activeRuleId: user.active_rule_id || 'rule_default',
+      privacy: safeJson(user.privacy_json, { allowStrangerView: false, allowStrangerWish: false, allowStrangerTip: false }),
+      appearance: safeJson(user.appearance_json, { seal: null, theme: null, frame: null, owned: [] }),
       pinHash: null, pinSalt: null, // 口令哈希不下发
       cloud: { serverUrl: '', token: '', enabled: false, lastSync: null },
     },
     categories: cats, wishes, transactions: txs, substitutes: subs, namingRules: rules,
   };
+}
+
+function safeJson(raw, fallback) {
+  try { return { ...fallback, ...JSON.parse(raw || '{}') }; } catch { return { ...fallback }; }
 }
 
 // 全量覆盖式保存（事务内 delete + insert），rev 乐观锁
@@ -162,8 +173,12 @@ export function saveSnapshot(userId, data) {
         ['system', 'self', 'guild'].includes(r.source) ? r.source : 'self', JSON.stringify(names), r.isDefault ? 1 : 0, r.createdAt || null);
     }
 
-    db.prepare('UPDATE users SET points = ?, monthly_limit = ?, active_rule_id = ?, rev = rev + 1, updated_at = ? WHERE id = ?')
-      .run(Number(data.profile?.points) || 0, data.profile?.monthlyLimit ?? null, String(data.profile?.activeRuleId || 'rule_default'), new Date().toISOString(), userId);
+    db.prepare(`UPDATE users SET points = ?, monthly_limit = ?, active_rule_id = ?,
+      privacy_json = ?, appearance_json = ?, avatar = ?, rev = rev + 1, updated_at = ? WHERE id = ?`)
+      .run(Number(data.profile?.points) || 0, data.profile?.monthlyLimit ?? null, String(data.profile?.activeRuleId || 'rule_default'),
+        JSON.stringify(data.profile?.privacy || {}), JSON.stringify(data.profile?.appearance || {}),
+        data.profile?.avatar ? String(data.profile.avatar).slice(0, 500) : null,
+        new Date().toISOString(), userId);
     db.exec('COMMIT');
   } catch (e) {
     db.exec('ROLLBACK');

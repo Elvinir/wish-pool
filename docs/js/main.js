@@ -1,6 +1,6 @@
 // main.js — 入口：hash 路由 + 应用外壳（顶栏 / 底部导航 / FAB）
 import { $, $$ } from './core.js';
-import { levelTitle, levelProgress } from './points.js';
+import { levelTitle, levelProgress, fmtPoints } from './points.js';
 import { activeNames } from './store.js';
 import * as auth from './views/auth.js';
 import * as home from './views/home.js';
@@ -12,6 +12,8 @@ import * as friends from './views/friends.js';
 import * as settings from './views/settings.js';
 
 const app = { store: null };
+// 调试 / 扩展开发入口：控制台可用 __wpStore 访问当前存档（后续接钱包、外观等插件也走这里）
+Object.defineProperty(window, '__wpStore', { get: () => app.store, configurable: true });
 
 const ROUTES = {
   '#/auth': { view: auth.render, chrome: false },
@@ -37,7 +39,7 @@ function updateChrome(route, cfg) {
     $('#deity-seal').textContent = p.name.slice(0, 1);
     $('#deity-name').textContent = p.name;
     $('#deity-title').textContent = levelTitle(p.points, names);
-    $('#incense-num').textContent = p.points;
+    $('#incense-num').textContent = fmtPoints(p.points);
     $('#level-fill').style.width = levelProgress(p.points) + '%';
     $$('.nav-btn').forEach((b) => b.classList.toggle('on', b.dataset.route === route));
   }
@@ -49,7 +51,7 @@ window.addEventListener('wp:data', () => {
     const p = app.store.data.profile;
     $('#deity-name').textContent = p.name;
     $('#deity-title').textContent = levelTitle(p.points, activeNames(app.store.data));
-    $('#incense-num').textContent = p.points;
+    $('#incense-num').textContent = fmtPoints(p.points);
     $('#level-fill').style.width = levelProgress(p.points) + '%';
   }
 });

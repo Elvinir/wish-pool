@@ -1,7 +1,7 @@
 // views/settings.js — 设置：月度上限 / 分类管理 / 存档 / 云同步 / 关于
 import { $, escapeHtml, fmtMoney } from '../core.js';
-import { exportArchive, newCategory, autoColor, activeRule, saveCustomRule, setActiveRule, DEFAULT_RULE_ID } from '../store.js';
-import { levelHint, LEVEL_MIN, levelIndex } from '../points.js';
+import { exportArchive, newCategory, autoColor, activeRule, saveCustomRule, setActiveRule, DEFAULT_RULE_ID, canEditProfile, updateProfile, DEFAULT_PRIVACY, PROFILE_EDIT_ENABLED, APPEARANCE_ENABLED } from '../store.js';
+import { levelHint, LEVEL_MIN, levelIndex, fmtPoints } from '../points.js';
 import { toast, dialog, confirmDlg } from '../ui.js';
 
 export function render({ app, navigate }) {
@@ -11,6 +11,8 @@ export function render({ app, navigate }) {
   const rule = activeRule(store.data);
   const names = rule.names;
   const cloud = p.cloud || { enabled: false, serverUrl: '', lastSync: null };
+  const privacy = { ...DEFAULT_PRIVACY, ...(p.privacy || {}) };
+  const editable = canEditProfile(store);
 
   view.innerHTML = `
     <div class="page-title">设置</div>
@@ -46,6 +48,48 @@ export function render({ app, navigate }) {
     </div>
 
     <div class="set-group">
+      <div class="sg-title">🪪 神名与头像</div>
+      <div class="set-row">
+        <div style="flex:1">
+          <div class="sr-label">${escapeHtml(p.name)}</div>
+          <div class="sr-sub">${editable ? '可修改神名与头像' : '落座后暂不可改 · 后续版本或联网后开放'}</div>
+        </div>
+        <button class="btn sm" id="prof-edit" ${editable ? '' : 'disabled'}>${editable ? '修改' : '敬请期待'}</button>
+      </div>
+      <div class="hint" style="padding-top:10px">接口已就绪（<code>updateProfile</code>），开放后无需改动其他代码。</div>
+    </div>
+
+    <div class="set-group">
+      <div class="sg-title">🔒 神境隐私（联网后生效）</div>
+      <div class="set-row">
+        <div style="flex:1">
+          <div class="sr-label">允许陌生人查看我的许愿池</div>
+          <div class="sr-sub">关闭时，陌生人在公共神境只能看到「无名神明」</div>
+        </div>
+        <button class="btn sm" id="pv-view" data-on="${privacy.allowStrangerView ? '1' : '0'}">${privacy.allowStrangerView ? '已允许' : '已拒绝'}</button>
+      </div>
+      <div class="set-row">
+        <div style="flex:1">
+          <div class="sr-label">允许陌生人向我许愿</div>
+          <div class="sr-sub">后续涉及转账 / 打赏，接口已预留</div>
+        </div>
+        <button class="btn sm" id="pv-wish" data-on="${privacy.allowStrangerWish ? '1' : '0'}">${privacy.allowStrangerWish ? '已允许' : '已拒绝'}</button>
+      </div>
+      <div class="hint" style="padding-top:10px">陌生人的公共神境统一显示<strong>默认外观</strong>与<strong>默认神阶名</strong>，不暴露你的神名与自定义命名；<br>加入<strong>好友的神友境</strong>后，好友才能看到你的真实神名。</div>
+    </div>
+
+    <div class="set-group">
+      <div class="sg-title">🎨 外观（预留）</div>
+      <div class="set-row">
+        <div style="flex:1">
+          <div class="sr-label">印章 / 主题 / 头像框</div>
+          <div class="sr-sub">${APPEARANCE_ENABLED ? '外观商城已开放' : '外观系统未开放 · 将以愿力兑换'}</div>
+        </div>
+        <button class="btn sm" disabled>敬请期待</button>
+      </div>
+    </div>
+
+    <div class="set-group">
       <div class="sg-title">🗄 存档管理</div>
       <div class="set-row"><div class="sr-label" style="flex:1">导出存档文件（备份 / 迁移）</div><button class="btn sm" id="exp">导出</button></div>
       <div class="set-row"><div class="sr-label" style="flex:1">返回存档列表（切换神明）</div><button class="btn sm" id="switch">切换</button></div>
@@ -65,7 +109,7 @@ export function render({ app, navigate }) {
       ${names.map((n, i) => `
         <div class="set-row" style="${i === levelIndex(p.points) ? 'color:var(--gold)' : ''}">
           <div class="sr-label" style="flex:1">${escapeHtml(n)}</div>
-          <span class="sr-sub">${LEVEL_MIN[i]} 香火起${i === levelIndex(p.points) ? ' · 现居此位' : ''}</span>
+          <span class="sr-sub">${fmtPoints(LEVEL_MIN[i])} 香火起${i === levelIndex(p.points) ? ' · 现居此位' : ''}</span>
         </div>`).join('')}
       <div class="hint" style="padding-top:10px">香火的计量之法与各级门槛是神界铁律，全服统一、不可更改；<br>可以改的只有每个神位的名字——加入好友神境后，还能显示神境的命名。</div>
     </div>
@@ -180,7 +224,7 @@ export function render({ app, navigate }) {
       sub: '门槛是铁律改不了，但每个神位叫什么由你定',
       bodyHTML: `
         <div style="max-height:52vh;overflow:auto;padding-right:2px">
-          ${names.map((n, i) => `<label class="fld"><b>第 ${i + 1} 阶</b> · ${LEVEL_MIN[i]} 香火起</label>
+          ${names.map((n, i) => `<label class="fld"><b>第 ${i + 1} 阶</b> · ${fmtPoints(LEVEL_MIN[i])} 香火起</label>
             <input class="rule-in" maxlength="20" value="${escapeHtml(n)}">`).join('')}
         </div>
         <div class="btn-row">
@@ -222,4 +266,48 @@ export function render({ app, navigate }) {
 
   $('#exp').addEventListener('click', () => { exportArchive(store); toast('存档文件已导出'); });
   $('#switch').addEventListener('click', () => { app.store = null; navigate('#/auth'); });
+
+  // ---- 神名 / 头像（接口预留，开放前按钮禁用）----
+  const profBtn = $('#prof-edit');
+  if (profBtn && editable) {
+    profBtn.addEventListener('click', () => {
+      const d = dialog({
+        title: '修改神名与头像',
+        sub: '神名 1-20 字，头像可填图片链接',
+        bodyHTML: `
+          <label class="fld"><b>神名</b></label>
+          <input id="pf-name" maxlength="20" value="${escapeHtml(p.name)}">
+          <label class="fld"><b>头像</b>（图片链接，留空则用神名首字印章）</label>
+          <input id="pf-avatar" placeholder="https://... 或留空" value="${escapeHtml(p.avatar || '')}">
+          <div class="btn-row"><button class="btn ghost" data-act="no">取消</button><button class="btn primary" data-act="yes">保存</button></div>`,
+      });
+      d.root.addEventListener('click', (e) => {
+        const act = e.target.closest('[data-act]')?.dataset.act;
+        if (!act) return;
+        if (act === 'no') { d.close(); return; }
+        try {
+          updateProfile(store, { name: $('#pf-name', d.root).value, avatar: $('#pf-avatar', d.root).value.trim() || null });
+          d.close();
+          window.dispatchEvent(new Event('wp:data'));
+          toast('神名与头像已更新');
+          render({ app, navigate });
+        } catch (err) { toast(err.message, true); }
+      });
+    });
+  }
+
+  // ---- 隐私开关（联网后对陌生人生效；本地先落库）----
+  const bindPrivacy = (sel, key, label) => {
+    const btn = $(sel);
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      const next = !privacy[key];
+      privacy[key] = next;
+      updateProfile(store, { privacy: { [key]: next } });
+      toast(`${label}：${next ? '已允许' : '已拒绝'}`);
+      render({ app, navigate });
+    });
+  };
+  bindPrivacy('#pv-view', 'allowStrangerView', '陌生人查看许愿池');
+  bindPrivacy('#pv-wish', 'allowStrangerWish', '陌生人向我许愿');
 }

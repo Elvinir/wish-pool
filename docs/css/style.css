@@ -308,3 +308,15 @@ label.fld b { color: var(--text); font-weight: 600; }
 .back-btn:active { background: var(--line); }
 .divider-title { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; letter-spacing: 2px; margin: 20px 0 10px; }
 .divider-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* 神友圈：神境规矩说明 */
+.coming-rules { margin-top: 22px; text-align: left; background: rgba(255,255,255,.03); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.cr-title { font-size: 12px; letter-spacing: 2px; color: var(--gold); margin-bottom: 10px; }
+.cr-row { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--line); }
+.cr-row:first-of-type { border-top: none; }
+.cr-row b { font-size: 13px; font-weight: 600; color: var(--text); }
+.cr-row span { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+/* 设置：禁用按钮 */
+.btn:disabled, .btn[disabled] { opacity: .45; cursor: not-allowed; }
+.set-row code { font-size: 11px; color: var(--gold); background: rgba(217,180,91,.1); padding: 1px 5px; border-radius: 4px; }

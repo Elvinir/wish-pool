@@ -2,12 +2,23 @@
 // 契约：单一 data 快照（profile/categories/wishes/transactions/substitutes/namingRules），
 // 本地 localStorage 持久化；开启云同步后同一契约经 REST 快照接口与后端 SQLite 互通。
 import { uid, hashPin, todayStr, monthKey } from './core.js';
-import { DEFAULT_NAMES, LEVEL_COUNT } from './points.js';
+import { DEFAULT_NAMES, LEVEL_COUNT, levelTitle } from './points.js';
 
 const LS_INDEX = 'wishpool.archives';
 const LS_DATA = (id) => `wishpool.archive.${id}`;
-const DATA_VERSION = 2;
+const DATA_VERSION = 3;
 export const DEFAULT_RULE_ID = 'rule_default';
+
+/* ---------- 功能开关（后续版本 / 联网后开启） ---------- */
+// 神名与头像：建档落座后暂不可改，接口已就绪，开启后即可在设置页修改。
+// 开启条件（任一满足即可在后续版本置 true）：版本更新 / 已连接云端账号。
+export const PROFILE_EDIT_ENABLED = false;
+
+// 外观系统：用愿力/香火兑换外观（印章、配色等）。接口已预留，商城未开放。
+export const APPEARANCE_ENABLED = false;
+
+// 联网社交：神友圈 / 神境。接口已预留，服务端未开放。
+export const SOCIAL_ENABLED = false;
 
 export const DEFAULT_CATEGORIES = [
   { name: '即时的小幸福', color: '#ffb35c' },
@@ -17,6 +28,21 @@ export const DEFAULT_CATEGORIES = [
 ];
 const COLOR_POOL = ['#ff8f6b', '#4ecdc4', '#f06eaa', '#9ad34c', '#e0c26b', '#7f8ffa', '#ff9f9f', '#56c2d6'];
 
+/* ---------- 隐私默认值（联网后对陌生人生效） ---------- */
+export const DEFAULT_PRIVACY = {
+  allowStrangerView: false,   // 是否允许陌生人查看自己的许愿池
+  allowStrangerWish: false,   // 是否允许陌生人向自己许愿（后续涉转账/打赏）
+  allowStrangerTip: false,    // 是否允许陌生人打赏（预留）
+};
+
+/* ---------- 外观默认值（外观系统预留） ---------- */
+export const DEFAULT_APPEARANCE = {
+  seal: null,          // 印章样式 id（null = 用神名首字）
+  theme: null,         // 主题配色 id
+  frame: null,         // 头像框 id
+  owned: [],           // 已兑换的外观 id 列表
+};
+
 export const newCategory = (name, color) => ({ id: uid('cat'), name, color: color || null, isDefault: false, createdAt: todayStr() });
 export const autoColor = (data) => COLOR_POOL[data.categories.length % COLOR_POOL.length];
 
@@ -25,11 +51,14 @@ function defaultData(name) {
     version: DATA_VERSION,
     profile: {
       id: uid('user'), name,
+      avatar: null,                          // 头像（预留：图片 dataURL 或外观 id）
       pinHash: null, pinSalt: null,
       points: 0,
       monthlyLimit: null,
       createdAt: todayStr(),
       activeRuleId: DEFAULT_RULE_ID,      // 当前显示用哪套命名规则
+      privacy: { ...DEFAULT_PRIVACY },      // 陌生人可见性（联网后生效）
+      appearance: { ...DEFAULT_APPEARANCE },// 外观（外观系统预留）
       cloud: { serverUrl: '', token: '', enabled: false, lastSync: null },
     },
     categories: DEFAULT_CATEGORIES.map((c) => ({ ...newCategory(c.name, c.color), isDefault: true })),
@@ -81,10 +110,14 @@ function touchIndex(id) {
   if (m) { m.lastOpenedAt = Date.now(); saveIndex(list); }
 }
 
-// 存档规范化 / 迁移：补齐命名规则（v1 → v2：6 级默认名升级为 7 级系统默认规则）
+// 存档规范化 / 迁移：补齐命名规则（v1 → v2）、隐私与外观字段（v2 → v3）
 function normalize(data) {
   if (!data.profile.cloud) data.profile.cloud = { serverUrl: '', token: '', enabled: false, lastSync: null };
   if (!data.substitutes) data.substitutes = [];
+  // v3：隐私与外观字段（联网 / 外观系统预留）
+  data.profile.privacy = { ...DEFAULT_PRIVACY, ...(data.profile.privacy || {}) };
+  data.profile.appearance = { ...DEFAULT_APPEARANCE, ...(data.profile.appearance || {}) };
+  if (data.profile.avatar === undefined) data.profile.avatar = null;
   if (!Array.isArray(data.namingRules) || !data.namingRules.length) {
     data.namingRules = [{ id: DEFAULT_RULE_ID, owner: '系统默认', source: 'system', names: [...DEFAULT_NAMES], isDefault: true, createdAt: todayStr() }];
   }
@@ -125,6 +158,83 @@ export function setActiveRule(store, ruleId) {
   if (!store.data.namingRules.some((r) => r.id === ruleId)) throw new Error('该命名规则不存在');
   store.data.profile.activeRuleId = ruleId;
   store.persist();
+}
+
+/* ---------- 神名 / 头像修改（接口预留，默认关闭） ---------- */
+// 后续版本或联网后把 PROFILE_EDIT_ENABLED 置 true 即可开放，无需改动调用方。
+export function canEditProfile(store) {
+  return PROFILE_EDIT_ENABLED || !!store?.data?.profile?.cloud?.enabled;
+}
+
+export function updateProfile(store, patch = {}) {
+  const p = store.data.profile;
+  const touchesIdentity = patch.name !== undefined || patch.avatar !== undefined;
+  // 门禁只拦「神名 / 头像」；隐私与外观属本地偏好，任何时候都可改
+  if (touchesIdentity && !canEditProfile(store)) throw new Error('神名与头像暂不可修改（后续版本开放）');
+  if (patch.name !== undefined) {
+    const nm = String(patch.name).trim();
+    if (nm.length < 1 || nm.length > 20) throw new Error('神名需 1-20 字');
+    if (listArchives().some((a) => a.name === nm && a.id !== p.id)) throw new Error('此神名已存在');
+    p.name = nm;
+    const list = listArchives();
+    const m = list.find((a) => a.id === p.id);
+    if (m) { m.name = nm; saveIndex(list); }
+  }
+  if (patch.avatar !== undefined) p.avatar = patch.avatar || null;
+  if (patch.privacy) p.privacy = { ...DEFAULT_PRIVACY, ...p.privacy, ...patch.privacy };
+  if (patch.appearance) p.appearance = { ...DEFAULT_APPEARANCE, ...p.appearance, ...patch.appearance };
+  store.persist();
+  return p;
+}
+
+/* ---------- 他人视角（联网后神境 / 神友圈使用） ---------- */
+// viewer: { relation: 'self' | 'friend' | 'stranger', realm: 'public' | 'friend' }
+//
+// 规则（需求约定）：
+//   · 陌生人的公共神境 → 统一显示「默认外观」+「默认神阶名」，不暴露真名与自定义命名；
+//                        许愿池是否可见 / 是否可被许愿，取决于主人隐私开关。
+//   · 好友的神境（神友境）→ 显示真名与自定义命名。
+//   · 自己 → 全部可见。
+export function viewAs(store, viewer = { relation: 'stranger' }) {
+  const d = store.data;
+  const p = d.profile;
+  const relation = viewer.relation || 'stranger';
+  const isSelf = relation === 'self';
+  const isFriend = relation === 'friend';
+  const privacy = { ...DEFAULT_PRIVACY, ...(p.privacy || {}) };
+
+  // 陌生人：默认外观 + 默认神阶名 + 匿名显示
+  if (!isSelf && !isFriend) {
+    const canView = privacy.allowStrangerView;
+    return {
+      relation,
+      displayName: '无名神明',
+      avatar: null,                       // 默认外观
+      sealText: '神',                     // 默认印章
+      levelTitle: levelTitle(p.points),   // 强制系统默认命名，不暴露自定义
+      points: canView ? p.points : null,
+      appearance: { ...DEFAULT_APPEARANCE },
+      canViewPool: canView,
+      canWish: privacy.allowStrangerWish,
+      canTip: privacy.allowStrangerTip,
+      wishes: canView ? d.wishes.filter((w) => w.status === 'active') : [],
+    };
+  }
+
+  // 自己 / 好友：真实信息
+  return {
+    relation,
+    displayName: p.name,
+    avatar: p.avatar || null,
+    sealText: p.name.slice(0, 1),
+    levelTitle: levelTitle(p.points, activeNames(d)),
+    points: p.points,
+    appearance: { ...DEFAULT_APPEARANCE, ...(p.appearance || {}) },
+    canViewPool: true,
+    canWish: isSelf,
+    canTip: isSelf,
+    wishes: d.wishes.filter((w) => w.status === 'active'),
+  };
 }
 
 function loadData(id) {
