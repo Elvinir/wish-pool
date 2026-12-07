@@ -8,7 +8,8 @@ import path from 'node:path';
 
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const PORT = 9333;
-const BASE = 'http://localhost:3000';
+// 默认测本地全栈服务；WP_BASE=https://elvinir.github.io/wish-pool 可直接测线上手机网页
+const BASE = (process.env.WP_BASE || 'http://localhost:3000').replace(/\/+$/, '');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;
@@ -22,6 +23,7 @@ const proc = spawn(EDGE, [
 
 let ws, msgId = 0;
 const pending = new Map();
+const pageErrors = [];
 
 async function connect() {
   for (let i = 0; i < 20; i++) {
@@ -38,7 +40,15 @@ async function connect() {
 ws = new WebSocket(await connect());
 ws.onmessage = (ev) => {
   const m = JSON.parse(ev.data);
-  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
+  // 捕获页面异常与 console.error，失败时便于定位
+  if (m.method === 'Runtime.exceptionThrown') {
+    const d = m.params?.exceptionDetails;
+    pageErrors.push(`[exception] ${d?.exception?.description || d?.text || 'unknown'}`);
+  }
+  if (m.method === 'Runtime.consoleAPICalled' && m.params?.type === 'error') {
+    pageErrors.push(`[console.error] ${(m.params.args || []).map((a) => a.value ?? a.description ?? '').join(' ')}`);
+  }
 };
 await new Promise((r) => { ws.onopen = r; });
 
@@ -59,10 +69,23 @@ async function evaluate(expr, awaitPromise = false) {
   return v;
 }
 
+// 轮询等待页面就绪（远程站点模块加载较慢）
+async function waitFor(expr, timeoutMs = 20000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeoutMs) {
+    try { if (await evaluate(expr)) return true; } catch { /* 页面尚在导航 */ }
+    await sleep(300);
+  }
+  return false;
+}
+
 async function main() {
   await send('Runtime.enable');
   await send('Page.enable');
-  await sleep(1500); // 等首屏模块加载
+  // 等模块加载完成、存档页渲染出来（远程站点可能需要数秒）
+  const ready = await waitFor(`!!document.querySelector('.auth-logo')`);
+  if (!ready) console.log('  ⚠ 页面未在 20s 内渲染出存档页');
+  await sleep(300);
 
   console.log('— 1. 存档页 —');
   ok('存档页渲染', !!(await evaluate(`!!document.querySelector('.auth-logo')`)));
@@ -196,6 +219,10 @@ async function main() {
   ok('刷新后香火仍在（持久化）', (await evaluate(`Number(document.querySelector('#incense-num').textContent) > 0`)) === true);
 
   console.log(`\n结果: ${pass} 通过 / ${fail} 失败`);
+  if (pageErrors.length) {
+    console.log('页面错误:');
+    [...new Set(pageErrors)].slice(0, 10).forEach((e) => console.log('  ' + e.slice(0, 300)));
+  }
   proc.kill();
   process.exit(fail ? 1 : 0);
 }

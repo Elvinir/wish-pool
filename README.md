@@ -3,6 +3,8 @@
 记录愿望 · 建立愿望池 · 协助资金分配的本地优先全栈应用。
 每位用户既是**投币的信者**，也是**待成长的神明**——每次完成许愿都会攒下「**香火**」，神位步步升阶。
 
+📱 **手机网页地址**：https://elvinir.github.io/wish-pool/ （用手机浏览器打开 → 添加到主屏幕，即当 App 用；数据存本机，断网可用）
+
 ## 功能总览
 
 | 模块 | 说明 |
@@ -136,6 +138,9 @@ git remote set-url origin https://<你的TOKEN>@github.com/<你的用户名>/wis
 后端需先启动（`server: npm start`），Edge 在默认路径：
 
 ```bash
-node tests/e2e.mjs    # 30 项真实浏览器断言：建档→许愿→投币→借用→平替→达成→台账→回收站→持久化
-node tests/shot.mjs   # 生成主屏/详情截图到 shots/
+node tests/e2e.mjs      # 36 项真实浏览器断言：建档→许愿→投币→借用→平替→达成→台账→回收站→命名规则→持久化
+node tests/shot.mjs     # 生成主屏/详情截图到 shots/
+
+# 直接测线上手机网页（GitHub Pages）
+WP_BASE=https://elvinir.github.io/wish-pool node tests/e2e.mjs
 ```
