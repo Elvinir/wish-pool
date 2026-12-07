@@ -154,7 +154,9 @@ async function main() {
   ok('香火值到账', (await evaluate(`document.querySelector('#incense-num').textContent`)) !== '0');
   ok('显示已达成', (await evaluate(`document.body.innerText.includes('愿望已达成')`)) === true);
   const pts = await evaluate(`Number(document.querySelector('#incense-num').textContent)`);
-  ok(`神名头衔升级（香火=${pts}）`, pts >= 20 && pts <= 120);
+  // 100 元愿望当天完成：base=100^0.72≈27.5，速度乘数 1.6，÷10 后 ≈4
+  ok(`香火到账量符合慢 10 倍后的公式（香火=${pts}）`, pts >= 3 && pts <= 6);
+  ok('顶栏神位为第 1 阶（4 香火不足以升阶）', (await evaluate(`document.querySelector('#deity-title').textContent`)) === '世间微尘');
   console.log('— 8. 台账 —');
   await evaluate(`document.querySelector('[data-route="#/ledger"]').click()`);
   await sleep(300);
@@ -217,6 +219,17 @@ async function main() {
   await sleep(500);
   ok('口令验证后进入主屏且数据仍在', (await evaluate(`location.hash === '#/home' && document.querySelectorAll('.wish-card').length >= 1`)) === true);
   ok('刷新后香火仍在（持久化）', (await evaluate(`Number(document.querySelector('#incense-num').textContent) > 0`)) === true);
+
+  console.log('— 12. 节奏常数（慢 10 倍）单元验证 —');
+  const pace = await evaluate(`(async () => {
+    const m = await import('./js/points.js');
+    return { div: m.PACE_DIVISOR, g100: m.calcGain(100, 0), g1000: m.calcGain(1000, 30), g10: m.calcGain(10, 0), mins: m.LEVEL_MIN };
+  })()`, true);
+  ok(`节奏常数为 10（当前 ${pace.div}）`, pace.div === 10);
+  ok(`100 元当天完成 = ${pace.g100} 香火（旧公式 44）`, pace.g100 === 4);
+  ok(`1000 元 30 天完成 = ${pace.g1000} 香火（旧公式 202）`, pace.g1000 === 20);
+  ok(`10 元小额下限 = ${pace.g10} 香火（不为 0）`, pace.g10 >= 1);
+  ok('门槛未随节奏改动', JSON.stringify(pace.mins) === '[0,60,180,450,800,1300,2600]');
 
   console.log(`\n结果: ${pass} 通过 / ${fail} 失败`);
   if (pageErrors.length) {

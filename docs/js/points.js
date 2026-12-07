@@ -20,12 +20,16 @@ export const DEFAULT_NAMES = [
 
 // 完成愿望获得的香火（内部公式，保密且不可更改）
 // base = target^0.72（钱越多越多）；速度乘数 1.0 ~ 1.6（90 天内完成有加成，越快越高）
+// PACE_DIVISOR = 神界节奏常数：整体放慢倍数（越大越慢），当前为 10。
+//   调此常数是唯一的「节奏旋钮」，门槛（LEVEL_MIN）与之无关、保持不变。
+export const PACE_DIVISOR = 10;
+
 export function calcGain(effectiveTarget, daysTaken) {
   const target = Math.max(1, Number(effectiveTarget) || 1);
   const days = Math.max(0, Number(daysTaken) || 0);
   const base = Math.pow(target, 0.72);
   const speedMult = 1 + 0.6 * Math.max(0, (90 - days) / 90);
-  return Math.max(5, Math.round(base * speedMult));
+  return Math.max(1, Math.round((base * speedMult) / PACE_DIVISOR));
 }
 
 export function levelIndex(points) {
